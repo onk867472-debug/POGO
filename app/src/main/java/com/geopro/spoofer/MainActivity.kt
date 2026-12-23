@@ -132,8 +132,9 @@ fun MocPOGOFullApp(
     }
 
     var selectedMode by remember { mutableStateOf(SpoofMode.TELEPORT) }
-    var latText by remember { mutableStateOf("-8.610211") }
-    var lngText by remember { mutableStateOf("116.217324") }
+    val prefs = remember { context.getSharedPreferences("lokasi", Context.MODE_PRIVATE) }
+    var latText by remember { mutableStateOf(prefs.getString("lat", "-8.610211") ?: "-8.610211") }
+    var lngText by remember { mutableStateOf(prefs.getString("lng", "116.217324") ?: "116.217324") }
     var speedKmh by remember { mutableFloatStateOf(5.0f) }
     var intervalMs by remember { mutableFloatStateOf(1000f) }
     var loopRoute by remember { mutableStateOf(true) }
@@ -325,6 +326,22 @@ fun MocPOGOFullApp(
                                         singleLine = true,
                                         modifier = Modifier.weight(1f)
                                     )
+                                }
+
+                                Button(
+                                    onClick = {
+                                        val lat = latText.toDoubleOrNull()
+                                        val lng = lngText.toDoubleOrNull()
+                                        if (lat != null && lng != null && lat in -85.0..85.0 && lng in -180.0..180.0) {
+                                            prefs.edit().putString("lat", latText).putString("lng", lngText).apply()
+                                            Toast.makeText(context, "Lokasi awal disimpan", Toast.LENGTH_SHORT).show()
+                                        } else {
+                                            Toast.makeText(context, "Koordinat tidak benar", Toast.LENGTH_SHORT).show()
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text("Jadikan Lokasi Awal")
                                 }
 
                                 // Preset Lokasi Cepat
