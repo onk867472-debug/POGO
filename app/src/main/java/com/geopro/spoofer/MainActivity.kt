@@ -1,5 +1,13 @@
 package com.geopro.spoofer
 
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.viewinterop.AndroidView
+import org.osmdroid.events.MapEventsReceiver
+import org.osmdroid.tileprovider.tilesource.TileSourceFactory
+import org.osmdroid.views.MapView
+import org.osmdroid.views.overlay.MapEventsOverlay
+import org.osmdroid.views.overlay.Marker
+import androidx.compose.material3.TextButton
 import android.widget.Toast
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -170,6 +178,36 @@ fun MocPOGOFullApp(
         }
     }
 
+    var query by remember { mutableStateOf("") }
+    var favName by remember { mutableStateOf("") }
+    var favs by remember {
+        mutableStateOf((prefs.getString("fav", "") ?: "").split("\n").filter { it.split("|").size == 3 })
+    }
+
+    fun pesan(t: String) = Toast.makeText(context, t, Toast.LENGTH_SHORT).show()
+
+    fun saveFavs(list: List<String>) {
+        favs = list
+        prefs.edit().putString("fav", list.joinToString("\n")).apply()
+    }
+
+    fun search() {
+        val q = query.trim()
+        if (q.isEmpty()) return
+        Thread {
+            val r = try {
+                @Suppress("DEPRECATION")
+                android.location.Geocoder(context).getFromLocationName(q, 1)?.firstOrNull()
+            } catch (_: Exception) { null }
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                if (r == null) pesan("Tempat tidak ditemukan") else {
+                    latText = String.format(java.util.Locale.US, "%.6f", r.latitude)
+                    lngText = String.format(java.util.Locale.US, "%.6f", r.longitude)
+                }
+            }
+        }.start()
+    }
+
     fun currentLat(): Double = latText.toDoubleOrNull() ?: -8.610211
     fun currentLng(): Double = lngText.toDoubleOrNull() ?: 116.217324
 
@@ -280,36 +318,49 @@ fun MocPOGOFullApp(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(175.dp)
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .background(Brush.verticalGradient(listOf(Color(0xFF0E1A2B), Color(0xFF080D16))))
-                                        .border(1.dp, Color(0xFF1E293B), RoundedCornerShape(14.dp))
-                                ) {
-                                    Canvas(modifier = Modifier.fillMaxSize()) {
-                                        val c = Offset(size.width / 2f, size.height / 2f)
-                                        val maxR = minOf(size.width, size.height) * 0.44f
-                                        for (k in 1..3) {
-                                            drawCircle(
-                                                color = AccentCyan.copy(alpha = 0.22f),
-                                                radius = maxR * (k / 3f),
-                                                center = c,
-                                                style = Stroke(width = 1.5f)
-                                            )
+                                OutlinedTextField(
+                                    value = query,
+                                    onValueChange = { query = it },
+                                    label = { Text("Cari nama tempat") },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Button(onClick = { search() }, modifier = Modifier.fillMaxWidth()) { Text("Cari") }
+                                AndroidView(
+                                    modifier = Modifier.fillMaxWidth().height(280.dp).clipToBounds(),
+                                    factory = { ctx ->
+                                        org.osmdroid.config.Configuration.getInstance().userAgentValue = ctx.packageName
+                                        MapView(ctx).apply {
+                                            setTileSource(TileSourceFactory.MAPNIK)
+                                            setMultiTouchControls(true)
+                                            controller.setZoom(16.0)
+                                            setOnTouchListener { v, _ -> v.parent.requestDisallowInterceptTouchEvent(true); false }
+                                            overlays.add(MapEventsOverlay(object : MapEventsReceiver {
+                                                override fun singleTapConfirmedHelper(p: org.osmdroid.util.GeoPoint): Boolean {
+                                                    latText = String.format(java.util.Locale.US, "%.6f", p.latitude)
+                                                    lngText = String.format(java.util.Locale.US, "%.6f", p.longitude)
+                                                    return true
+                                                }
+                                                override fun longPressHelper(p: org.osmdroid.util.GeoPoint) = false
+                                            }))
                                         }
-                                        drawLine(AccentCyan.copy(alpha = 0.25f), Offset(0f, c.y), Offset(size.width, c.y))
-                                        drawLine(AccentCyan.copy(alpha = 0.25f), Offset(c.x, 0f), Offset(c.x, size.height))
-                                        drawCircle(color = if (isActive) AccentEmerald else AccentCyan, radius = 11f, center = c)
+                                    },
+                                    update = { map ->
+                                        val lat = latText.toDoubleOrNull()
+                                        val lng = lngText.toDoubleOrNull()
+                                        if (lat != null && lng != null && lat in -85.0..85.0 && lng in -180.0..180.0) {
+                                            val pt = org.osmdroid.util.GeoPoint(lat, lng)
+                                            val old = map.overlays.filterIsInstance<Marker>().firstOrNull()
+                                            if (old == null || old.position != pt) {
+                                                map.overlays.removeAll { it is Marker }
+                                                map.overlays.add(Marker(map).apply { position = pt })
+                                                map.controller.setCenter(pt)
+                                                map.invalidate()
+                                            }
+                                        }
                                     }
-                                    Text(
-                                        "LOMBOK RADAR • ${latText}, ${lngText}",
-                                        color = AccentCyan,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        modifier = Modifier.align(Alignment.BottomStart).padding(10.dp)
-                                    )
-                                }
+                                )
+                                Text("© OpenStreetMap • ketuk peta untuk memilih", color = TextMuted)
 
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     OutlinedTextField(
@@ -342,6 +393,35 @@ fun MocPOGOFullApp(
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Text("Jadikan Lokasi Awal")
+                                }
+
+                                OutlinedTextField(
+                                    value = favName,
+                                    onValueChange = { favName = it },
+                                    label = { Text("Nama favorit") },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                OutlinedButton(
+                                    onClick = {
+                                        val name = favName.trim().replace("|", " ")
+                                        if (name.isEmpty() || latText.toDoubleOrNull() == null || lngText.toDoubleOrNull() == null) {
+                                            pesan("Isi nama dan koordinat dulu")
+                                        } else {
+                                            saveFavs(favs.filterNot { it.startsWith("$name|") } + "$name|$latText|$lngText")
+                                            favName = ""
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text("Simpan ke Favorit") }
+                                favs.forEach { item ->
+                                    val (name, lat, lng) = item.split("|")
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        TextButton(onClick = { latText = lat; lngText = lng }, modifier = Modifier.weight(1f)) { Text(name) }
+                                        IconButton(onClick = { saveFavs(favs - item) }) {
+                                            Icon(Icons.Default.Delete, contentDescription = "Hapus", tint = Color(0xFFF87171))
+                                        }
+                                    }
                                 }
 
                                 // Preset Lokasi Cepat
