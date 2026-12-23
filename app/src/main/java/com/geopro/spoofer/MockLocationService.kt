@@ -22,8 +22,8 @@ class MockLocationService : Service() {
     private var isRunning = false
 
     private var mode = SpoofMode.TELEPORT
-    private var baseLat = -8.7056
-    private var baseLng = 116.2704
+    private var baseLat = -8.610211
+    private var baseLng = 116.217324
     private var altitude = 115.0
     private var speedKmh = 5.0
     private var intervalMs = 1000L

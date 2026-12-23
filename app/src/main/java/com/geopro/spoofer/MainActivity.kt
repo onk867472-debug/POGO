@@ -124,7 +124,7 @@ fun MocPOGOFullApp(
 
     val presets = remember {
         listOf(
-            GeoPoint("Praya Pusat", -8.7056, 116.2704),
+            GeoPoint("SDN Sintung Barat", -8.610211, 116.217324),
             GeoPoint("Sirkuit Mandalika", -8.8955, 116.3064),
             GeoPoint("Pantai Kuta Lombok", -8.8958, 116.2776),
             GeoPoint("Bandara LOP", -8.7573, 116.2767)
@@ -132,8 +132,8 @@ fun MocPOGOFullApp(
     }
 
     var selectedMode by remember { mutableStateOf(SpoofMode.TELEPORT) }
-    var latText by remember { mutableStateOf("-8.7056") }
-    var lngText by remember { mutableStateOf("116.2704") }
+    var latText by remember { mutableStateOf("-8.610211") }
+    var lngText by remember { mutableStateOf("116.217324") }
     var speedKmh by remember { mutableFloatStateOf(5.0f) }
     var intervalMs by remember { mutableFloatStateOf(1000f) }
     var loopRoute by remember { mutableStateOf(true) }
@@ -144,7 +144,7 @@ fun MocPOGOFullApp(
     var waypoints by remember {
         mutableStateOf(
             listOf(
-                GeoPoint("Praya", -8.7056, 116.2704),
+                GeoPoint("SDN Sintung Barat", -8.610211, 116.217324),
                 GeoPoint("Kuta", -8.8958, 116.2776),
                 GeoPoint("Mandalika", -8.8955, 116.3064)
             )
@@ -169,8 +169,8 @@ fun MocPOGOFullApp(
         }
     }
 
-    fun currentLat(): Double = latText.toDoubleOrNull() ?: -8.7056
-    fun currentLng(): Double = lngText.toDoubleOrNull() ?: 116.2704
+    fun currentLat(): Double = latText.toDoubleOrNull() ?: -8.610211
+    fun currentLng(): Double = lngText.toDoubleOrNull() ?: 116.217324
 
     fun startSpoof() {
         val lat = currentLat()
